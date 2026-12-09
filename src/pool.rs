@@ -1161,6 +1161,11 @@ impl Running {
             let retry = retry_seconds(&text.to_ascii_lowercase()).map(|seconds| seconds.min(60));
             return Err(Failure::rate(retry.or(Some(60))));
         }
+        // and an account Google has disabled answers every prompt with a notice
+        if kind == TextKind::Text && account_disabled_notice(&text) {
+            let notice: String = text.trim().trim_start_matches('⚠').trim().chars().take(400).collect();
+            return Err(Failure::new(403, "permission_error", format!("agy account disabled: {notice}")));
+        }
         for piece in self.chunks.push(kind, &text) {
             self.emit(piece)?;
         }
@@ -1689,6 +1694,17 @@ fn quota_notice(text: &str) -> bool {
         .any(|needle| lower.contains(needle))
 }
 
+/// agy's notice that Google disabled the service for this account
+/// ("⚠ This service has been disabled in this account for violation of
+/// Terms of Service. …").
+fn account_disabled_notice(text: &str) -> bool {
+    let Some(rest) = text.trim_start().strip_prefix('⚠') else {
+        return false;
+    };
+    let lower = rest.to_ascii_lowercase();
+    lower.contains("disabled in this account") || lower.contains("violation of terms of service")
+}
+
 fn retry_seconds(lower: &str) -> Option<u64> {
     // agy's "resets in 97h25m37s" / "resets in 0s"
     static RESETS: OnceLock<Option<Regex>> = OnceLock::new();
@@ -1740,5 +1756,7 @@ mod tests {
         assert!(quota_notice("⚠ You have exhausted your capacity on this model. Resets in 0s."));
         assert!(!quota_notice("The quota reached its limit, said the model."));
         assert!(!quota_notice("⚠ Careful: this deletes files."));
+        assert!(account_disabled_notice("\n⚠ This service has been disabled in this account for violation of Terms of Service. Please submit an appeal to continue using this product.\n"));
+        assert!(!account_disabled_notice("Sound is disabled in this account settings."));
     }
 }
