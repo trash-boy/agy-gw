@@ -1152,6 +1152,15 @@ impl Running {
             Update::Text(text) => (TextKind::Text, text),
             _ => return Ok(()),
         };
+        // agy also writes an upstream quota/capacity failure into the reply
+        // as a "⚠ …" notice; its log line can't always be tied to this turn
+        // Its "resets in 97h" is not reliable (the same account answered right
+        // after one), so the hint is capped: a long Retry-After makes clients
+        // such as Magpie bench the whole provider for that long.
+        if kind == TextKind::Text && quota_notice(&text) {
+            let retry = retry_seconds(&text.to_ascii_lowercase()).map(|seconds| seconds.min(60));
+            return Err(Failure::rate(retry.or(Some(60))));
+        }
         for piece in self.chunks.push(kind, &text) {
             self.emit(piece)?;
         }
@@ -1619,7 +1628,9 @@ async fn tail_log(
 fn rate_limit_line(worker: &Worker, line: &str, offset: u64) {
     let lower = line.to_ascii_lowercase();
     if !(lower.contains("429") || lower.contains("resource_exhausted"))
-        || !(lower.contains("sir_flash_lite") || lower.contains("retry"))
+        || !(lower.contains("sir_flash_lite")
+            || lower.contains("retry")
+            || lower.contains("resets in"))
     {
         return;
     }
@@ -1665,7 +1676,37 @@ fn rate_limit_line(worker: &Worker, line: &str, offset: u64) {
     }
 }
 
+/// A reply chunk that is agy's own notice of an upstream quota or capacity
+/// failure ("⚠ Individual quota reached. … Resets in 97h25m37s."), not text
+/// from the model.
+fn quota_notice(text: &str) -> bool {
+    let Some(rest) = text.trim_start().strip_prefix('⚠') else {
+        return false;
+    };
+    let lower = rest.to_ascii_lowercase();
+    ["quota reached", "exhausted your capacity", "resource_exhausted"]
+        .iter()
+        .any(|needle| lower.contains(needle))
+}
+
 fn retry_seconds(lower: &str) -> Option<u64> {
+    // agy's "resets in 97h25m37s" / "resets in 0s"
+    static RESETS: OnceLock<Option<Regex>> = OnceLock::new();
+    if let Some(found) = RESETS
+        .get_or_init(|| Regex::new(r"resets in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?").ok())
+        .as_ref()
+        .and_then(|matcher| matcher.captures(lower))
+        .filter(|found| found.get(1).or(found.get(2)).or(found.get(3)).is_some())
+    {
+        let part = |index: usize| {
+            found
+                .get(index)
+                .and_then(|value| value.as_str().parse::<f64>().ok())
+                .unwrap_or(0.0)
+        };
+        let seconds = part(1) * 3600.0 + part(2) * 60.0 + part(3);
+        return Some((seconds.ceil() as u64).clamp(1, 86400));
+    }
     static RETRY: OnceLock<Option<Regex>> = OnceLock::new();
     let matcher = RETRY.get_or_init(|| Regex::new(r#"(?:retry[-_ ]?after|retry[-_ ]?delay|retry\s+in|reset(?:\s+in)?)["'\s:=]+(\d+(?:\.\d+)?)\s*(milliseconds?|ms|seconds?|secs?|s|minutes?|mins?|m)?"#).ok()).as_ref()?;
     let duration = matcher.captures(lower)?;
@@ -1688,5 +1729,16 @@ mod tests {
         assert_eq!(retry_seconds(r#"{"retrydelay":"1500ms"}"#), Some(2));
         assert_eq!(retry_seconds("reset in 2 minutes"), Some(120));
         assert_eq!(retry_seconds("rate limit with no reset"), None);
+        assert_eq!(retry_seconds("limits. resets in 97h25m37s."), Some(86400));
+        assert_eq!(retry_seconds("resets in 2m5s"), Some(125));
+        assert_eq!(retry_seconds("resets in 0s."), Some(1));
+    }
+
+    #[test]
+    fn recognises_agy_quota_notices_only() {
+        assert!(quota_notice("\n⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 97h25m37s."));
+        assert!(quota_notice("⚠ You have exhausted your capacity on this model. Resets in 0s."));
+        assert!(!quota_notice("The quota reached its limit, said the model."));
+        assert!(!quota_notice("⚠ Careful: this deletes files."));
     }
 }

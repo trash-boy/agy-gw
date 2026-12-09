@@ -426,7 +426,11 @@ export async function AgyGwPlugin(ctx = {}, pluginOptions = {}) {
         try {
           const { stdout } = await execFileAsync(agy, ["usage", "--output-format", "json"], {
             timeout: 45_000,
-            env: { ...process.env, AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
+            env: {
+              ...process.env,
+              ...(getOptions()?.agyHome ? { HOME: String(getOptions().agyHome) } : {}),
+              AGY_CLI_DISABLE_AUTO_UPDATE: "true",
+            },
           })
           const value = parseAgyUsageJson(stdout)
           usageCache = { at: Date.now(), value }
