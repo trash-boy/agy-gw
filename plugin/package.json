@@ -43,6 +43,7 @@
       "prewarm": true,
       "thinking": true,
       "geminiDir": "",
+      "agyHome": "",
       "agyPath": "",
       "binPath": ""
     }

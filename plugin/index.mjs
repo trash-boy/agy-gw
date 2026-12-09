@@ -212,7 +212,9 @@ class ManagedGateway {
     const child = spawn(bin, args, {
       stdio: ["ignore", "ignore", "pipe"],
       windowsHide: true,
-      env: { ...process.env, AGY_GW_API_KEY: apiKey },
+      // agy reads its Google sign-in only from $HOME/.gemini, so an account
+      // kept in its own home (e.g. agy-cli's per-account folders) needs HOME
+      env: { ...process.env, ...(opts.agyHome ? { HOME: String(opts.agyHome) } : {}), AGY_GW_API_KEY: apiKey },
     })
     this.stderrTail = ""
     child.stderr?.setEncoding("utf8")
@@ -283,8 +285,10 @@ async function resolveEndpoint(auth, managed) {
   return { mode: "local", baseUrl: local.baseUrl, apiKey: local.apiKey }
 }
 
-export async function AgyGwPlugin(ctx = {}) {
-  const getOptions = () => ctx?.options || {}
+// Magpie and OpenCode pass a plugin's options as the second argument;
+// ctx.options is kept for callers that put them on the input.
+export async function AgyGwPlugin(ctx = {}, pluginOptions = {}) {
+  const getOptions = () => ({ ...(ctx?.options || {}), ...(pluginOptions || {}) })
   const managed = new ManagedGateway(getOptions)
   let usageCache = null
   let modelsCache = null
@@ -306,15 +310,22 @@ export async function AgyGwPlugin(ctx = {}) {
     },
 
     provider: {
-      models: async (getAuth) => {
+      id: PROVIDER_ID,
+      // Magpie calls models(given, { auth, signal, refresh }); older
+      // OpenCode-style hosts pass a getAuth function first.
+      models: async (given, opts = {}) => {
         try {
-          const auth = typeof getAuth === "function" ? await getAuth() : null
+          const auth = typeof given === "function" ? await given() : (opts?.auth ?? null)
           const ep = await resolveEndpoint(auth, managed)
-          const list = await fetchCatalog(ep.baseUrl, ep.apiKey, false)
+          const list = await fetchCatalog(ep.baseUrl, ep.apiKey, opts?.refresh === true)
           if (list.length) modelsCache = list
           return buildModelsMap(list)
-        } catch {
-          return buildModelsMap(modelsCache)
+        } catch (err) {
+          // tell Magpie this is not the account's list, so it keeps the last good one
+          const out = buildModelsMap(modelsCache)
+          out[Symbol.for("magpie.fellBack")] = true
+          out[Symbol.for("magpie.fellBackWhy")] = String(err?.message || err)
+          return out
         }
       },
     },

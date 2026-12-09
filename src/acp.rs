@@ -38,10 +38,19 @@ impl std::fmt::Display for RpcError {
             Self::Closed(_) => write!(formatter, "ACP subprocess disconnected"),
             Self::Timeout => write!(formatter, "ACP request timed out"),
             Self::Invalid => write!(formatter, "invalid ACP response"),
-            Self::Remote(error) => match error["code"].as_i64() {
-                Some(code) => write!(formatter, "ACP request failed (code {code})"),
-                None => write!(formatter, "ACP request failed"),
-            },
+            Self::Remote(error) => {
+                match error["code"].as_i64() {
+                    Some(code) => write!(formatter, "ACP request failed (code {code})")?,
+                    None => write!(formatter, "ACP request failed")?,
+                }
+                match error["message"].as_str().filter(|text| !text.is_empty()) {
+                    Some(text) => {
+                        let text: String = text.chars().take(300).collect();
+                        write!(formatter, ": {text}")
+                    }
+                    None => Ok(()),
+                }
+            }
         }
     }
 }

@@ -38,6 +38,7 @@ magpie plugin options agy-gw '{"maxProcs":4,"idleSecs":180,"prewarm":true,"think
 | `prewarm` | `true` | Pre-boot 1 stateless `agy acp` worker on startup |
 | `thinking` | `true` | Emit Anthropic `thinking` blocks |
 | `geminiDir` | `""` | Custom `--gemini-dir` (empty = `<state_dir>/agy-home`, `"default"` = `~/.gemini`) |
+| `agyHome` | `""` | HOME for the spawned `agy-gw`/`agy` (agy reads its Google sign-in only from `$HOME/.gemini`) |
 | `agyPath` | `""` | Override `agy` binary path |
 | `binPath` | `""` | Override `agy-gw` binary path |
 
