@@ -1,0 +1,4 @@
+/target
+/.codex-*.txt
+/plugin/bin/
+/plugin/*.tgz

@@ -1,0 +1,50 @@
+{
+  "name": "opencode-agy-gw-auth",
+  "version": "0.1.0",
+  "description": "Magpie / OpenCode model provider backed by agy-gw (Rust): single-process multi-session ACP multiplexing, warm pre-boot, fast native PreToolUse gate, and hot-reloadable cloak.toml for Antigravity CLI (agy).",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./server": "./index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "README.md",
+    "bin/",
+    "LICENSE"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "magpie",
+    "magpie-plugin",
+    "antigravity",
+    "agy",
+    "agy-gw",
+    "gemini"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/trash-boy/agy-gw#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trash-boy/agy-gw.git",
+    "directory": "plugin"
+  },
+  "scripts": {
+    "test": "node --test plugin.test.mjs"
+  },
+  "magpie": {
+    "name": "Antigravity (agy-gw Rust)",
+    "maxConcurrency": 16,
+    "options": {
+      "maxProcs": 4,
+      "idleSecs": 180,
+      "prewarm": true,
+      "thinking": true,
+      "geminiDir": "",
+      "agyPath": "",
+      "binPath": ""
+    }
+  }
+}

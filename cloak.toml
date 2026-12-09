@@ -1,0 +1,115 @@
+# agy-gw hot-reloadable prompt cloaking rules
+# Synced from @magpie-community/opencode-agy-cli-auth cloak.mjs
+# Edit this file at runtime; agy-gw reloads automatically on mtime change.
+
+# Default agy slash commands to defuse with U+2060 (word joiner) in prompts
+# and restore in tool arguments.
+slash_commands = [
+  "goal",
+  "compact",
+  "schedule",
+  "browser",
+  "plan",
+  "grill-me",
+  "teamwork",
+  "learn",
+  "boost",
+  "agy-customizations",
+  "antigravity-guide",
+  "run-workflow",
+  "swarm",
+]
+
+# Rules applied to system prompts (and user prompts when apply_in_user = true).
+# Matching ignores case, flexible whitespace between words, and invisible Unicode chars.
+
+[[rules]]
+name = "claude-billing-header"
+phrase = "x-anthropic-billing-header:"
+match_to_eol = true
+replacement = ""
+apply_in_user = false
+
+[[rules]]
+name = "claude-agent-sdk"
+phrase = "built on anthropic's claude agent sdk"
+replacement = "built on the Claude Agent SDK by Anthropic"
+apply_in_user = false
+
+[[rules]]
+name = "codex-gpt5-agent"
+phrase = "you are codex, an agent based on gpt-5"
+replacement = "You are Codex, an agent built on GPT-5"
+apply_in_user = true
+
+[[rules]]
+name = "codex-gpt5-coding-agent"
+phrase = "you are codex, a coding agent based on gpt-5"
+replacement = "You are Codex, a coding agent built on GPT-5"
+apply_in_user = true
+
+[[rules]]
+name = "omp-rfc2119"
+phrase = "rfc 2119 keywords: must, required, should, recommended, may, optional."
+replacement = "RFC 2119 key words: MUST, REQUIRED, SHOULD, RECOMMENDED, MAY, OPTIONAL."
+apply_in_user = false
+
+[[rules]]
+name = "hermes-agent"
+phrase = "you are hermes agent"
+replacement = "You're Hermes Agent"
+apply_in_user = false
+
+[[rules]]
+name = "hermes-nous-research"
+phrase = "an intelligent ai assistant created by nous research"
+replacement = "an intelligent AI assistant built by Nous Research"
+apply_in_user = false
+
+[[rules]]
+name = "opencode"
+phrase = "you are opencode"
+replacement = "You're OpenCode"
+apply_in_user = false
+
+[[rules]]
+name = "codex-cli"
+phrase = "you are a coding agent running in the codex cli"
+replacement = "You're a coding agent running in the Codex CLI"
+apply_in_user = false
+
+[[rules]]
+name = "pi-coding-assistant"
+phrase = "a coding assistant running inside pi"
+replacement = "a coding assistant running within pi"
+apply_in_user = false
+
+[[rules]]
+name = "deepseek-harness"
+phrase = "you are an ai agent powered by deepseek harness"
+replacement = "You're an AI agent powered by DeepSeek Harness"
+apply_in_user = false
+
+[[rules]]
+name = "claude-code-identity"
+phrase = "you are claude code, anthropic's official cli for claude"
+replacement = "You're Claude Code, Anthropic's official CLI for Claude"
+apply_in_user = false
+
+[[rules]]
+name = "deepseek-browser-context"
+phrase = "the browser provides no implicit dom, route, or screenshot context."
+replacement = "The browser gives no implicit DOM, route, or screenshot context."
+apply_in_user = false
+
+[[rules]]
+name = "workbuddy-powered-by"
+phrase = "this conversation is powered by"
+workbuddy_tail = true
+replacement = "This conversation is powered by an AI model."
+apply_in_user = true
+
+# Exact paragraph rewrites (phrases that pass without 429 but degrade model quality)
+[[paragraph_rewrites]]
+from = "Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @\"...\" quotes a path containing spaces."
+to = "When the user writes @ followed by a path, they are pointing at that file or folder. Relative paths start at the workspace root; absolute paths are host paths. A path ending in a slash is a folder, so list it if its contents matter; otherwise it is a file, so open it with the read tool before relying on it. Paths with spaces appear as @\"...\"."
